@@ -156,9 +156,11 @@ function loadPiEnv() {
 
 const terms = new Map(); // "vid:tid" -> { term, vid, tid, buf: [], timer }
 const clamp = (n, lo, hi, d) => (Number.isFinite(+n) ? Math.min(hi, Math.max(lo, Math.round(+n))) : d);
+const termKey = (m) => m.vid + ":" + m.tid;
+const termSize = (m) => ({ cols: clamp(m.cols, 10, 500, 80), rows: clamp(m.rows, 4, 300, 24) });
 
 async function termOpen(m) {
-  const key = m.vid + ":" + m.tid;
+  const key = termKey(m);
   if (terms.has(key)) return;
   const { connection, openTerminal } = await loadPiEnv();
   let cwd = homedir();
@@ -176,21 +178,21 @@ async function termOpen(m) {
       cwd,
       argv: m.tmux ? ["tmux", "attach-session", "-t", "=" + String(m.tmux)] : undefined,
       env: { TERM: "xterm-256color", COLORTERM: "truecolor" },
-      cols: clamp(m.cols, 10, 500, 80), rows: clamp(m.rows, 4, 300, 24),
+      ...termSize(m),
       onData: (bytes) => { t.buf.push(Buffer.from(bytes)); t.timer ??= setTimeout(flush, 12); },
     });
   } catch (e) {
     terms.delete(key);
     throw e;
   }
-  t.term.exited.then((code) => code, () => null).then((code) => {
+  t.term.exited.catch(() => null).then((code) => {
     flush();
     terms.delete(key);
     send({ type: "term_exit", vid: t.vid, tid: t.tid, code });
   });
 }
 
-function termFor(m) { return terms.get(m.vid + ":" + m.tid)?.term; }
+function termFor(m) { return terms.get(termKey(m))?.term; }
 
 // ---- relay -------------------------------------------------------------------
 
@@ -245,7 +247,7 @@ function connect() {
     try { m = JSON.parse(String(e.data)); } catch { return; }
     if (m.type === "req") onRequest(m);
     else if (m.type === "term_in") { const t = termFor(m); if (t && typeof m.data === "string") t.write(m.data); }
-    else if (m.type === "term_resize") termFor(m)?.resize(clamp(m.cols, 10, 500, 80), clamp(m.rows, 4, 300, 24));
+    else if (m.type === "term_resize") { const { cols, rows } = termSize(m); termFor(m)?.resize(cols, rows); }
     else if (m.type === "term_close") termFor(m)?.close();
     else if (m.type === "viewer_gone") {
       for (const t of terms.values()) if (t.vid === m.vid) t.term?.close();
