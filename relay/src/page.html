@@ -4,119 +4,216 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pi rc</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..700&display=swap">
 <style>
+/* Look: fx.sh — Geist Mono, black/white neutrals, muted text, framed terminal window. */
 * { box-sizing: border-box; }
-:root { color-scheme: light dark; --line: #8886; --dim: #888; --code: #8881; }
-body { margin: 0; font: 16px/1.45 system-ui, sans-serif; }
-button, input, textarea { font: inherit; }
-.app { display: grid; grid-template-columns: 11rem minmax(0, 1fr); height: 100dvh; }
-aside { border-right: 1px solid var(--line); overflow: auto; padding: .6rem .5rem; font-size: .9rem; }
-aside b { display: block; margin: 0 .3rem .5rem; }
-aside a { display: block; padding: .35rem .3rem; color: inherit; text-decoration: none; border-radius: 4px; overflow-wrap: anywhere; }
-aside a[aria-current] { background: var(--code); font-weight: 600; }
-aside a.sub { margin-left: .8rem; font-size: .85rem; }
-aside small { display: block; color: var(--dim); font-weight: normal; }
-.empty { color: var(--dim); padding: .3rem; }
-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-header { padding: .5rem .8rem; border-bottom: 1px solid var(--line); display: flex; gap: .6rem; align-items: baseline; }
-header h1 { font-size: 1rem; margin: 0; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-header small { color: var(--dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-#back { display: none; }
-#log { flex: 1; overflow: auto; padding: .4rem .8rem 1rem; }
-.msg { margin: .9rem 0; max-width: 80ch; }
-.msg.user { background: #168aa322; padding: .6rem .75rem; }
-@media (prefers-color-scheme: dark) {
-  .msg.user { background: #173e49; }
+:root {
+  color-scheme: light;
+  --bg: #fff; --fg: #171717; --card: #fafafa; --muted: #f2f2f2; --dim: #525252; --faint: #8f8f8f;
+  --line: #e5e5e5; --ring: #a3a3a3; --code: #f2f2f2; --danger: #901211; --you: #31597d;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
-.who { font-size: .8rem; font-weight: 600; color: var(--dim); }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #000; --fg: #ededed; --card: #0a0a0a; --muted: #161616; --dim: #a1a1a1; --faint: #6b6b6b;
+    --line: #262626; --ring: #666; --code: #161616; --danger: #f36356; --you: #9dbbd6;
+  }
+}
+html, body { background: var(--bg); }
+body { margin: 0; font: 14px/1.7 var(--mono); color: var(--dim); -webkit-font-smoothing: antialiased;
+  font-kerning: none; font-variant-ligatures: none; }
+button, input, textarea { font: inherit; color: inherit; }
+::selection { background: color-mix(in srgb, var(--fg) 18%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg) 25%, transparent) transparent; }
+a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; transition: text-decoration-color .15s; }
+a:hover { text-decoration-color: var(--fg); }
+
+/* buttons: quiet outlines that brighten on hover; primary is solid */
+button { background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--dim);
+  padding: .2rem .6rem; cursor: pointer; transition: color .12s, border-color .12s, background .12s; }
+button:hover:not(:disabled) { color: var(--fg); border-color: var(--ring); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 1px solid var(--ring); outline-offset: 1px; }
+button:disabled { opacity: .4; cursor: default; }
+#send, #start, #login button { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+#send:hover:not(:disabled), #start:hover, #login button:hover { background: var(--dim); border-color: var(--dim); color: var(--bg); }
+#stop { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+input, textarea { background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+
+/* layout */
+.app { display: grid; grid-template-columns: 15rem minmax(0, 1fr); height: 100dvh; }
+aside { overflow: auto; padding: 1.1rem .9rem 1rem 1.2rem; font-size: 13px; }
+aside .brand { display: flex; align-items: baseline; gap: .5rem; margin: 0 .3rem 1.4rem; color: var(--fg); font-weight: 700; font-size: 15px; }
+aside .brand small { font-weight: 400; color: var(--faint); font-size: 12px; }
+aside b { display: block; margin: 0 .3rem .35rem; color: var(--faint); font-weight: 400; font-size: 12px; }
+aside b::before { content: "# "; }
+aside nav a { display: block; padding: .3rem .5rem; color: var(--dim); text-decoration: none; border-radius: 6px; overflow-wrap: anywhere;
+  box-shadow: inset 2px 0 transparent; }
+aside nav a:hover { color: var(--fg); background: var(--muted); }
+aside nav a[aria-current] { color: var(--fg); background: var(--muted); box-shadow: inset 2px 0 var(--fg); border-radius: 0 6px 6px 0; }
+aside a.sub { margin-left: 1rem; font-size: 12px; }
+aside a.sub::before { content: "└ "; color: var(--faint); }
+aside nav small { display: block; color: var(--faint); font-size: 11px; }
+.empty { color: var(--faint); padding: .3rem .5rem; font-size: 12px; }
+main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg);
+  margin: .75rem .75rem .75rem 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+
+/* window title bar */
+header { position: relative; flex: none; height: 2.75rem; padding: 0 .75rem 0 1.4rem; display: flex; gap: .7rem; align-items: center; border-bottom: 1px solid var(--line); }
+header h1 { font-size: 13px; margin: 0; flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 600; }
+header small { color: var(--faint); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+#back { display: none; border: 0; padding: .1rem .4rem; font-size: 16px; }
+#actions { margin-left: auto; display: flex; gap: .35rem; flex: none; }
+#actions button, .host button, .row button { font-size: 12px; padding: .05rem .5rem; }
+
+/* transcript */
+#log { flex: 1; overflow: auto; padding: .6rem 1.4rem 1.4rem; }
+.msg { margin: 1rem 0; max-width: 84ch; }
+.msg.user { color: var(--you); border-left: 2px solid var(--you); padding: .05rem 0 .05rem .85rem; margin: 1.6rem 0 1.1rem; font-weight: 500; }
+.msg.user .who { display: none; }
+.who { font-size: 12px; font-weight: 400; color: var(--faint); }
+.label { margin-top: 1rem; }
+.label::before { content: "● "; color: var(--fg); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.md { overflow-wrap: anywhere; }
+.md { overflow-wrap: anywhere; color: var(--fg); }
 .md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
-.md p, .md ul, .md ol, .md pre, .md blockquote, .md table { margin: .45rem 0; }
-.md ul, .md ol { padding-left: 1.3rem; }
-.md h1, .md h2, .md h3, .md h4 { font-size: 1rem; margin: .8rem 0 .3rem; }
-.md h1, .md h2 { font-size: 1.05rem; }
-.md code { font-size: .85em; background: var(--code); padding: .05rem .25rem; border-radius: 3px; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md table { margin: .55rem 0; }
+.md ul, .md ol { padding-left: 1.4rem; }
+.md li::marker { color: var(--faint); }
+.md h1, .md h2, .md h3, .md h4 { font-size: 14px; margin: 1.1rem 0 .3rem; font-weight: 700; color: var(--fg); }
+.md h1::before, .md h2::before { content: "## "; color: var(--faint); font-weight: 400; }
+.md strong { color: var(--fg); font-weight: 700; }
+.md code { font-size: 13px; background: var(--muted); padding: .05rem .3rem; border-radius: 4px; }
 .md pre code { background: none; padding: 0; }
-.md blockquote { border-left: 3px solid var(--line); padding-left: .6rem; color: var(--dim); margin-left: 0; }
-.md table { border-collapse: collapse; display: block; overflow-x: auto; font-size: .9rem; }
-.md th, .md td { border-bottom: 1px solid var(--line); padding: .25rem .5rem; text-align: left; }
-.md th { color: var(--dim); }
+.md blockquote { border-left: 2px solid var(--line); padding-left: .8rem; color: var(--dim); margin-left: 0; }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; font-size: 13px; }
+.md th, .md td { border-bottom: 1px solid var(--line); padding: .3rem .7rem .3rem 0; text-align: left; }
+.md th { color: var(--faint); font-weight: 400; }
 .md [align=right] { text-align: right; font-variant-numeric: tabular-nums; } .md [align=center] { text-align: center; }
-.md hr { border: 0; border-top: 1px solid var(--line); }
-details { margin: .3rem 0; font-size: .9rem; }
-summary { cursor: pointer; color: var(--dim); }
-.label { margin-top: .9rem; }
-.label + .msg, .label + .md, .label + .steps, .steps + .msg, .steps + .md { margin-top: .2rem; }
-.steps { margin: .3rem 0 .6rem; }
-.steps > summary { font-size: .85rem; }
-.steps > details, .steps > .step { margin: .25rem 0 .25rem 1.1rem; }
-.step summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.step .who { margin-top: .3rem; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--code); padding: .5rem; margin: .3rem 0; max-height: 20rem; overflow: auto; font-size: .8rem; }
-footer { border-top: 1px solid var(--line); padding: .5rem .8rem; }
-form { display: flex; gap: .4rem; }
-textarea { flex: 1; min-height: 2.6rem; max-height: 10rem; resize: vertical; padding: .4rem; }
-#attach { padding: 0 .6rem; }
-#thumbs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .4rem; }
+.md hr { border: 0; margin: 1.2rem 0; text-align: left; }
+.md hr::after { content: "***"; letter-spacing: .35em; color: var(--faint); }
+.text.msg { color: var(--fg); }
+
+/* folded steps */
+details { margin: .2rem 0; font-size: 13px; }
+summary { cursor: pointer; color: var(--faint); list-style: none; transition: color .12s; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: "+ "; color: var(--faint); }
+details[open] > summary::before { content: "− "; }
+summary:hover { color: var(--fg); }
+.label + .msg, .label + .md, .label + .steps, .steps + .msg, .steps + .md { margin-top: .25rem; }
+.steps { margin: .3rem 0 .7rem; }
+.steps > summary { font-size: 12px; }
+.steps > details, .steps > .step { margin: .15rem 0 .15rem .9rem; padding-left: .8rem; border-left: 1px solid var(--line); }
+.step summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+.step .who { margin-top: .4rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--card); border: 1px solid var(--line); border-radius: 6px; color: var(--dim);
+  padding: .55rem .7rem; margin: .3rem 0; max-height: 20rem; overflow: auto; font: 12px/1.6 var(--mono); }
+.md pre { color: var(--fg); }
+
+/* images and copy buttons */
+.imgs { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 .2rem; }
+.imgs a { display: block; line-height: 0; }
+.imgs img { max-height: 12rem; max-width: min(100%, 22rem); border-radius: 6px; border: 1px solid var(--line); background: var(--card); }
+.imgph { display: inline-block; padding: .4rem .7rem; border: 1px dashed var(--line); border-radius: 6px; font-size: 12px; color: var(--faint); }
+.pre { position: relative; }
+.pre .copy { position: absolute; top: .35rem; right: .35rem; font-size: 11px; padding: 0 .45rem; background: var(--card); opacity: 0; transition: opacity .12s; }
+.pre:hover .copy, .pre .copy:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .pre .copy { opacity: 1; } }
+
+/* composer: a prompt line */
+footer { flex: none; border-top: 1px solid var(--line); padding: .7rem 1rem .5rem; }
+form { display: flex; gap: .45rem; align-items: flex-end; }
+#composer { align-items: center; gap: .3rem; border: 1px solid var(--line); border-radius: 8px; padding: .35rem .35rem .35rem 0; background: var(--card); transition: border-color .12s; }
+#composer:focus-within { border-color: var(--ring); }
+#composer::before { content: ""; align-self: stretch; width: 2px; margin: .2rem .1rem .2rem .7rem; background: var(--fg); flex: none; }
+textarea { flex: 1; height: 2.2rem; min-height: 2.2rem; max-height: 12rem; resize: none; padding: .35rem .2rem; border: 0; background: transparent; line-height: 1.6; }
+#composer textarea:focus-visible { outline: 0; }
+#composer button { height: 2rem; }
+#attach { padding: 0 .5rem; border-color: transparent; font-size: 16px; color: var(--faint); }
+#thumbs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
 #thumbs:empty { display: none; }
-#cmds { margin-bottom: .4rem; border: 1px solid var(--line); max-height: 14rem; overflow: auto; font-size: .9rem; }
-#cmds:empty { display: none; }
-#cmds button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: .35rem .5rem; cursor: pointer; color: inherit; }
-#cmds button:hover, #cmds button:focus { background: var(--code); }
-#cmds small { color: var(--dim); margin-left: .5rem; }
-.choices button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; padding: .45rem .2rem; cursor: pointer; font: inherit; }
-.choices button:hover { background: var(--code); }
-.choices small { display: block; color: var(--dim); }
-.notice { white-space: pre-wrap; font-size: .85rem; color: var(--dim); border-left: 2px solid var(--line); padding-left: .6rem; margin: .5rem 0; }
 #thumbs span { position: relative; }
-#thumbs img { height: 3.5rem; border-radius: 4px; border: 1px solid var(--line); display: block; }
-#thumbs button { position: absolute; top: -.4rem; right: -.4rem; border-radius: 50%; width: 1.4rem; height: 1.4rem;
-  padding: 0; line-height: 1; font-size: .8rem; }
-#status { font-size: .8rem; color: var(--dim); margin-top: .3rem; min-height: 1.2em; }
-#login { max-width: 24rem; margin: 20vh auto; padding: 1rem; }
-#login input { width: 100%; padding: .4rem; margin: .5rem 0; }
-aside b.sub { margin-top: 1.2rem; }
-.host { display: flex; align-items: center; gap: .3rem; padding: .2rem .3rem; }
+#thumbs img { height: 3.5rem; border-radius: 6px; border: 1px solid var(--line); display: block; }
+#thumbs button { position: absolute; top: -.45rem; right: -.45rem; border-radius: 50%; width: 1.3rem; height: 1.3rem;
+  padding: 0; line-height: 1; font-size: 12px; background: var(--bg); }
+#cmds { margin-bottom: .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); max-height: 14rem; overflow: auto; font-size: 13px; padding: .2rem; }
+#cmds:empty { display: none; }
+#cmds button { display: block; width: 100%; text-align: left; border: 0; border-radius: 4px; background: none; padding: .3rem .5rem; color: var(--fg); }
+#cmds button:hover, #cmds button:focus { background: var(--muted); }
+#cmds small { color: var(--faint); margin-left: .7rem; }
+#status { font-size: 12px; color: var(--faint); margin: .35rem 0 0 .2rem; min-height: 1.5em; }
+
+.notice { white-space: pre-wrap; font-size: 12px; color: var(--dim); border-left: 1px solid var(--line); padding-left: .8rem; margin: .7rem 0; }
+.choices button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--fg); padding: .45rem .2rem; }
+.choices button:hover { background: var(--muted); }
+.choices small { display: block; color: var(--faint); }
+
+/* login */
+#login { max-width: 26rem; margin: 22vh auto; padding: 1.25rem; }
+#login b { display: block; color: var(--fg); font-size: 15px; }
+#login p { margin: .3rem 0 1.2rem; color: var(--dim); }
+#login input { width: 100%; padding: .5rem .6rem; margin: 0 0 .6rem; }
+#login button { padding: .35rem .9rem; }
+
+/* machines */
+aside b.sub { margin-top: 1.6rem; }
+.host { display: flex; align-items: center; gap: .3rem; padding: .25rem .5rem; color: var(--dim); }
 .host span { flex: 1; overflow-wrap: anywhere; }
-.host button, #actions button, .row button { font-size: .8rem; padding: .15rem .45rem; }
-#actions { margin-left: auto; display: flex; gap: .3rem; flex: none; }
-.pane { flex: 1; overflow: auto; padding: .6rem .8rem 1rem; min-height: 0; }
-.pane h2 { font-size: .85rem; color: var(--dim); margin: 1rem 0 .3rem; font-weight: 600; }
-.pathrow { display: flex; gap: .4rem; }
-.pathrow input { flex: 1; min-width: 0; padding: .4rem; }
-#start { margin-top: .6rem; padding: .45rem .8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane { flex: 1; overflow: auto; padding: 1rem 1.4rem 1.4rem; min-height: 0; }
+.pane h2 { font-size: 12px; color: var(--faint); margin: 1.4rem 0 .3rem; font-weight: 400; }
+.pane h2::before { content: "# "; }
+.pathrow { display: flex; gap: .45rem; }
+.pathrow input { flex: 1; min-width: 0; padding: .4rem .6rem; }
+#start { margin-top: .7rem; padding: .35rem .9rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row { display: flex; align-items: center; gap: .4rem; border-bottom: 1px solid var(--line); }
-.row a { flex: 1; padding: .45rem .2rem; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
-.row a:hover { background: var(--code); }
-.row small { color: var(--dim); }
-#pickstatus { margin-top: .5rem; color: var(--dim); font-size: .9rem; white-space: pre-wrap; }
-#termbox { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #1d1f21; }
-#term { flex: 1; min-height: 0; padding: .3rem; }
-#keys { display: flex; gap: .3rem; padding: .3rem; overflow-x: auto; border-top: 1px solid var(--line); background: Canvas; }
-#keys button { flex: none; min-width: 2.4rem; padding: .35rem .5rem; font-size: .85rem; }
-#keys button[aria-pressed=true] { background: #168aa3; color: #fff; }
-#notify { margin: 1.2rem .3rem 0; font-size: .8rem; padding: .15rem .45rem; }
+.row a { flex: 1; padding: .45rem .3rem; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.row a:hover { background: var(--muted); }
+.row small { color: var(--faint); }
+#pickstatus { margin-top: .6rem; color: var(--dim); font-size: 13px; white-space: pre-wrap; }
+
+/* terminal */
+#termbox { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+#term { flex: 1; min-height: 0; padding: .5rem .2rem .2rem .7rem; }
+#keys { display: flex; gap: .35rem; padding: .45rem .6rem; overflow-x: auto; border-top: 1px solid var(--line); background: var(--bg); }
+#keys button { flex: none; min-width: 2.4rem; padding: .3rem .55rem; font-size: 12px; }
+#keys button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+#notify { margin: 1.6rem .5rem 0; font-size: 12px; padding: .1rem .5rem; }
+
+/* monitors */
 #body { flex: 1; display: flex; min-height: 0; }
 #body > #log { min-width: 0; }
-#mons { flex: none; width: 16rem; border-left: 1px solid var(--line); overflow: auto; padding: .6rem; font-size: .85rem; }
-.mon { border-bottom: 1px solid var(--line); padding: .4rem 0; }
-.mon button { float: right; font-size: .75rem; padding: 0 .4rem; }
-.mon small { display: block; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mon pre { font-size: .72rem; max-height: 8rem; margin: .3rem 0 0; }
-#mons > summary { font-weight: 600; color: inherit; list-style: none; cursor: default; }
+#mons { flex: none; width: 17rem; border-left: 1px solid var(--line); overflow: auto; padding: .7rem .9rem; font-size: 12px; margin: 0; }
+.mon { border-bottom: 1px solid var(--line); padding: .55rem 0; color: var(--fg); }
+.mon button { float: right; font-size: 11px; padding: 0 .45rem; }
+.mon small { display: block; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mon pre { font-size: 11px; max-height: 8rem; margin: .35rem 0 0; }
+#mons > summary { color: var(--faint); cursor: default; }
+#mons > summary::before { content: "# "; }
 @media (max-width: 1000px) {
   #body { flex-direction: column-reverse; }
   #body > #log { flex: 1; }
-  #mons { width: auto; max-height: 45vh; border-left: 0; border-bottom: 1px solid var(--line); padding: .4rem .8rem; }
-  #mons > summary { cursor: pointer; list-style: revert; }
+  #mons { width: auto; max-height: 45vh; border-left: 0; border-bottom: 1px solid var(--line); padding: .45rem 1rem; }
+  #mons > summary { cursor: pointer; }
+  #mons > summary::before { content: "+ "; }
+  #mons[open] > summary::before { content: "− "; }
 }
 [hidden] { display: none !important; }
 @media (max-width: 640px) {
   .app { grid-template-columns: 1fr; }
   .app.chat aside, .app:not(.chat) main { display: none; }
-  aside { border-right: 0; font-size: 1rem; }
-  aside a { padding: .6rem .3rem; border-bottom: 1px solid var(--line); border-radius: 0; }
+  main { margin: 0; border: 0; border-radius: 0; }
+  header { padding-left: .5rem; }
+  aside { font-size: 14px; padding: 1rem; }
+  aside nav a { padding: .65rem .5rem; border-bottom: 1px solid var(--line); border-radius: 0; }
+  #log { padding: .4rem 1rem 1rem; }
+  footer { padding: .6rem .6rem .4rem; }
   #back { display: inline; }
 }
 </style>
@@ -124,21 +221,23 @@ aside b.sub { margin-top: 1.2rem; }
 <body>
 <form id="login" hidden>
   <b>pi rc</b>
+  <p>Remote control for your pi sessions.</p>
   <input id="token" type="password" placeholder="relay token" autocomplete="current-password">
-  <button>Connect</button>
+  <button>connect</button>
 </form>
 <div class="app" id="app" hidden>
   <aside>
-    <b>Sessions</b>
+    <div class="brand">pi rc <small>remote control</small></div>
+    <b>sessions</b>
     <nav id="list"></nav>
-    <b class="sub">Machines</b>
+    <b class="sub">machines</b>
     <nav id="hosts"></nav>
     <button id="notify" type="button" hidden></button>
   </aside>
   <main>
     <header>
       <button id="back" type="button">‹</button>
-      <h1 id="title">Pick a session</h1>
+      <h1 id="title">pick a session</h1>
       <small id="where"></small>
       <span id="actions"></span>
     </header>
@@ -147,12 +246,12 @@ aside b.sub { margin-top: 1.2rem; }
       <details id="mons" hidden><summary></summary><div id="monlist"></div></details>
     </div>
     <section id="picker" class="pane" hidden>
-      <div class="pathrow"><input id="path" placeholder="~/projects/app" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="go" type="button">Open</button></div>
-      <button id="start" type="button">Start pi here</button>
+      <div class="pathrow"><input id="path" placeholder="~/projects/app" autocapitalize="off" autocorrect="off" spellcheck="false"><button id="go" type="button">open</button></div>
+      <button id="start" type="button">start pi here</button>
       <div id="pickstatus"></div>
-      <h2 id="recenth">Recent</h2>
+      <h2 id="recenth">recent</h2>
       <div id="recent"></div>
-      <h2>Folders</h2>
+      <h2>folders</h2>
       <div id="dirs"></div>
     </section>
     <section id="termbox" hidden>
@@ -163,11 +262,11 @@ aside b.sub { margin-top: 1.2rem; }
       <div id="cmds"></div>
       <div id="thumbs"></div>
       <form id="composer">
-        <button id="attach" type="button" title="Attach images" disabled>📎</button>
+        <button id="attach" type="button" title="Attach images" disabled>+</button>
         <input id="file" type="file" accept="image/*" multiple hidden>
-        <textarea id="text" placeholder="Message" disabled></textarea>
-        <button id="send" disabled>Send</button>
-        <button id="stop" type="button" hidden>Stop</button>
+        <textarea id="text" placeholder="message pi · / for commands" disabled></textarea>
+        <button id="send" disabled>send</button>
+        <button id="stop" type="button" hidden>stop</button>
       </form>
       <div id="status"></div>
     </footer>
@@ -176,10 +275,10 @@ aside b.sub { margin-top: 1.2rem; }
 <!-- Markdown for pi's replies. Pinned with integrity hashes; without them the page shows plain text. -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"
   integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"
-  onload="mdReady()"></script>
+  onload="window.mdReady?.()"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
   integrity="sha384-+VfUPEb0PdtChMwmBcBmykRMDd+v6D/oFmB3rZM/puCMDYcIvF968OimRh4KQY9a" crossorigin="anonymous"
-  onload="mdReady()"></script>
+  onload="window.mdReady?.()"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -202,6 +301,15 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
+function btn(label, onclick, title) {
+  const b = el('button', label); b.type = 'button'; b.onclick = onclick;
+  if (title) b.title = title;
+  return b;
+}
+function link(text, href) {
+  const a = el('a', text); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
 function fold(label, text) {
   const d = el('details'); d.append(el('summary', label), el('pre', text)); return d;
 }
@@ -211,8 +319,7 @@ function linked(text, cls) {
   let last = 0;
   for (const m of text.matchAll(/https?:\/\/[^\s<>"'`)\]]+/g)) {
     box.append(text.slice(last, m.index));
-    const a = el('a', m[0]); a.href = m[0]; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    box.append(a); last = m.index + m[0].length;
+    box.append(link(m[0], m[0])); last = m.index + m[0].length;
   }
   box.append(text.slice(last));
   return box;
@@ -228,7 +335,7 @@ function renderNotify() {
   b.hidden = !canNotify;
   if (!canNotify) return;
   const on = notifyOn && Notification.permission === 'granted';
-  b.textContent = on ? '🔔 Notifications on' : Notification.permission === 'denied' ? '🔕 Blocked in browser' : '🔕 Notify when done';
+  b.textContent = on ? 'notify: on' : Notification.permission === 'denied' ? 'notify: blocked' : 'notify when done';
   b.title = on ? 'You get a notification when a session finishes while this tab is in the background. Click to turn off.'
                : 'Get a notification when a session finishes while this tab is in the background';
 }
@@ -293,12 +400,61 @@ function md(text) {
   return box;
 }
 
+// ---- images: messages carry a reference; each image is fetched from its pi on its own
+// and kept as a blob URL until another session is opened.
+const imgs = new Map(); // ref -> {url} | {error} | 'loading'
+const IMG_TYPES = /^image\/(png|jpeg|gif|webp)$/;
+const MAX_IMG = 16e6; // bytes; bigger ones aren't fetched (the relay passes messages up to 32 MiB)
+function images(content) {
+  const refs = Array.isArray(content) ? content.filter(b => b.type === 'imageRef') : [];
+  if (!refs.length) return null;
+  const box = el('div', null, 'imgs');
+  for (const b of refs) {
+    const got = imgs.get(b.ref), kb = Math.round(b.bytes / 1024) + ' KB';
+    if (got?.url) {
+      const a = link(null, got.url);
+      const img = el('img'); img.src = got.url; img.alt = 'image · ' + kb;
+      a.append(img); box.append(a);
+    } else {
+      if (!got && b.bytes <= MAX_IMG) { imgs.set(b.ref, 'loading'); send({type: 'image', id: open, ref: b.ref}); }
+      box.append(el('span', got?.error ? 'image unavailable' : b.bytes > MAX_IMG ? 'image too large · ' + kb : 'image · ' + kb, 'imgph'));
+    }
+  }
+  return box;
+}
+function gotImage(m) {
+  if (m.data && IMG_TYPES.test(m.mimeType)) {
+    const bytes = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+    imgs.set(m.ref, {url: URL.createObjectURL(new Blob([bytes], {type: m.mimeType}))});
+  } else imgs.set(m.ref, {error: true});
+  renderLog();
+}
+function clearImages() {
+  for (const v of imgs.values()) if (v.url) URL.revokeObjectURL(v.url);
+  imgs.clear();
+}
+
+// Every <pre> in the transcript gets a copy button.
+function copyable(pre) {
+  const box = el('div', null, 'pre');
+  const b = btn('copy', async ev => {
+    ev.stopPropagation();
+    const text = pre.innerText;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { // no clipboard API (plain http on a LAN): copy a selection instead
+      const t = el('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    b.textContent = 'copied'; setTimeout(() => { b.textContent = 'copy'; }, 1200);
+  });
+  b.className = 'copy';
+  pre.replaceWith(box); box.append(pre, b);
+}
+
 // ---- transcript: replies stay visible; tool calls, results and thinking between
 // them fold into one "N steps" group, like Claude's UI.
 function pageLink(url) {
   const box = el('div', null, 'msg');
-  const a = el('a', '↗ open page'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  box.append(a, el('small', ' ' + url.replace(/^https?:\/\//, ''), 'who'));
+  box.append(link('↗ open page', url), el('small', ' ' + url.replace(/^https?:\/\//, ''), 'who'));
   return box;
 }
 function brief(args) {
@@ -311,6 +467,8 @@ function callStep(b, r) {
   d.append(el('summary', mark + b.name + (brief(b.arguments) ? '  ' + brief(b.arguments) : '')));
   d.append(el('div', 'input', 'who'), el('pre', JSON.stringify(b.arguments, null, 2)));
   if (r) d.append(el('div', r.isError ? 'error' : 'result', 'who'), el('pre', textOf(r.content) || '(empty)'));
+  const pics = r && images(r.content);
+  if (pics) d.append(pics);
   return d;
 }
 function renderLog() {
@@ -341,6 +499,7 @@ function renderLog() {
     say('pi', g);
     group = null;
   };
+  const block = node => { flush(); who = ''; frag.append(node); }; // not part of pi's turn
   const step = (key, node, name) => {
     if (!group) group = {key: 'g' + key, items: [], names: [], open: false};
     group.items.push(node);
@@ -348,10 +507,11 @@ function renderLog() {
   };
   all.forEach((m, i) => {
     if (m.role === 'user') {
-      flush(); who = '';
       const box = el('div', null, 'msg user');
       box.append(el('div', 'you', 'who'), linked(textOf(m.content), 'text'));
-      frag.append(box);
+      const pics = images(m.content);
+      if (pics) box.append(pics);
+      block(box);
     } else if (m.role === 'assistant') {
       const blocks = typeof m.content === 'string' ? [{type: 'text', text: m.content}] : m.content || [];
       for (const b of blocks) {
@@ -363,31 +523,32 @@ function renderLog() {
     } else if (m.role === 'toolResult') {
       const url = m.toolName === 'publish_page' && !m.isError && (textOf(m.content).match(/https?:\/\/\S+/) || [])[0];
       if (url) { flush(); say('pi', pageLink(url)); }
-      else if (!callIds.has(m.toolCallId)) step(i, fold((m.isError ? '✗ ' : '↳ ') + (m.toolName || 'result'), textOf(m.content)), m.toolName);
+      else if (!callIds.has(m.toolCallId)) {
+        const d = fold((m.isError ? '✗ ' : '↳ ') + (m.toolName || 'result'), textOf(m.content)), pics = images(m.content);
+        if (pics) d.append(pics);
+        step(i, d, m.toolName);
+      }
     } else if (m.role === 'choices') {
-      flush(); who = '';
       const box = el('div', null, 'notice choices');
       box.append(el('div', m.title));
       for (const it of m.items) {
-        const b = el('button', String(it.label || it.value)); b.type = 'button';
+        const b = btn(String(it.label || it.value), () => send({type: 'prompt', id: open, text: m.command + ' ' + it.value}));
         if (it.detail) b.append(el('small', String(it.detail)));
-        b.onclick = () => send({type: 'prompt', id: open, text: m.command + ' ' + it.value});
         box.append(b);
       }
-      frag.append(box);
+      block(box);
     } else if (m.role === 'notice') {
-      flush(); who = '';
-      frag.append(el('div', m.text, 'notice'));
+      block(el('div', m.text, 'notice'));
     } else if (m.role === 'bashExecution') {
-      flush(); who = '';
-      frag.append(fold('$ ' + (m.command || ''), m.output || ''));
+      block(fold('$ ' + (m.command || ''), m.output || ''));
     } else if (!(m.role === 'custom' && m.display === false)) {
       const t = textOf(m.content) || m.summary;
-      if (t) { flush(); who = ''; const box = el('div', null, 'msg'); box.append(el('div', m.customType || m.role, 'who'), el('div', t, 'text')); frag.append(box); }
+      if (t) { const box = el('div', null, 'msg'); box.append(el('div', m.customType || m.role, 'who'), el('div', t, 'text')); block(box); }
     }
   });
   if (group) group.open = true; // the trailing group is the one pi is working in
   flush();
+  frag.querySelectorAll('pre').forEach(copyable);
   log.replaceChildren(frag);
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
@@ -415,8 +576,8 @@ function renderList() {
   for (const h of hosts) {
     const row = el('div', null, 'host');
     row.append(el('span', h.machine));
-    if (h.caps.includes('spawn')) { const b = el('button', '+ pi'); b.type = 'button'; b.title = 'Start pi in a folder'; b.onclick = () => openPicker(h.machine); row.append(b); }
-    if (h.caps.includes('terminal')) { const b = el('button', '>_'); b.type = 'button'; b.title = 'Terminal'; b.onclick = () => openTerm(h.machine, {}); row.append(b); }
+    if (h.caps.includes('spawn')) row.append(btn('+ pi', () => openPicker(h.machine), 'Start pi in a folder'));
+    if (h.caps.includes('terminal')) row.append(btn('>_', () => openTerm(h.machine, {}), 'Terminal'));
     hl.append(row);
   }
   const s = sessions.find(x => x.id === open);
@@ -425,13 +586,12 @@ function renderList() {
     $('title').textContent = s.name || 'session'; $('where').textContent = '\u2066' + s.machine + ':' + s.cwd + '\u2069';
     const acts = [];
     if (s.tmux && hostCan(s.machine, 'terminal')) {
-      const b = el('button', '>_'); b.type = 'button'; b.title = 'Open its terminal (tmux ' + s.tmux + ')';
-      b.onclick = () => openTerm(s.machine, {tmux: s.tmux, title: s.name || s.tmux}); acts.push(b);
+      acts.push(btn('>_', () => openTerm(s.machine, {tmux: s.tmux, title: s.name || s.tmux}), 'Open its terminal (tmux ' + s.tmux + ')'));
     }
     if (s.own && hostCan(s.machine, 'spawn')) {
-      const b = el('button', 'End'); b.type = 'button'; b.title = 'Quit this pi (kills its tmux session)';
-      b.onclick = () => { if (confirm('End "' + (s.name || s.tmux) + '"? pi quits and its tmux session closes.')) hostReq(s.machine, 'kill', {tmux: s.tmux}).catch(e => alert(e.message)); };
-      acts.push(b);
+      acts.push(btn('end', () => {
+        if (confirm('End "' + (s.name || s.tmux) + '"? pi quits and its tmux session closes.')) hostReq(s.machine, 'kill', {tmux: s.tmux}).catch(e => alert(e.message));
+      }, 'Quit this pi (kills its tmux session)'));
     }
     $('actions').replaceChildren(...acts);
   }
@@ -459,8 +619,7 @@ function show(v) {
 
 function select(id) {
   show('chat');
-  open = id; messages = []; partial = null; activity = ''; monitors = []; renderMonitors();
-  $('app').classList.add('chat');
+  open = id; messages = []; partial = null; activity = ''; monitors = []; renderMonitors(); clearImages();
   renderLog(); renderList();
   send({type: 'open', id});
 }
@@ -474,11 +633,11 @@ function renderMonitors() {
   else if (box.hidden) { box.hidden = false; box.open = wide; }
   if (wide) box.open = true;
   const running = monitors.filter(m => m.status === 'running');
-  box.firstChild.textContent = 'Monitors \u00b7 ' + (running.length ? running.length + ' running' : 'none running') +
+  box.firstChild.textContent = 'monitors \u00b7 ' + (running.length ? running.length + ' running' : 'none running') +
     (box.open || !running.length ? '' : ': ' + running.map(m => m.name).join(', '));
   $('monlist').replaceChildren(...monitors.map(m => {
-    const card = el('div', null, 'mon'), b = el('button', m.status === 'running' ? 'Stop' : '\u00d7');
-    b.type = 'button'; b.onclick = () => send({type: 'prompt', id: open, text: '/monitor stop ' + m.id});
+    const card = el('div', null, 'mon');
+    const b = btn(m.status === 'running' ? 'stop' : '\u00d7', () => send({type: 'prompt', id: open, text: '/monitor stop ' + m.id}));
     const state = m.status === 'exited' ? 'exit ' + m.code : m.status;
     card.append(b, el('div', (m.status === 'running' ? '\u25cf ' : '') + m.name), el('small', m.id + ' \u00b7 ' + state + ' \u00b7 $ ' + m.command));
     if (m.lines.length) card.append(el('pre', m.lines.join('\n')));
@@ -505,6 +664,16 @@ function onEvent(ev) {
   renderLog(); controls();
 }
 
+// pi replaced or lost the open session: open the next one in the same place, if it comes soon.
+function followFrom(s) { follow = {machine: s.machine, cwd: s.cwd, until: Date.now() + 15000}; }
+// A session started from the web: open it as soon as it connects.
+function checkSpawned() {
+  if (!awaitSpawn) return;
+  const s = sessions.find(x => x.spawn === awaitSpawn.id);
+  if (s) { awaitSpawn = null; select(s.id); }
+  else if (Date.now() > awaitSpawn.until) { awaitSpawn = null; $('pickstatus').textContent = 'pi started in tmux but has not connected. Is the rc extension installed there?'; }
+}
+
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(proto + '//' + location.host + '/viewer?token=' + encodeURIComponent(token));
@@ -512,9 +681,11 @@ function connect() {
   ws.onopen = () => {
     opened = true; retry = 1000;
     $('login').hidden = true; $('app').hidden = false;
+    for (const [ref, v] of imgs) if (v === 'loading') imgs.delete(ref); // asked on the old socket: ask again
     if (open) send({type: 'open', id: open});
   };
   ws.onmessage = e => {
+    if (e.data === 'pong') return;
     const m = JSON.parse(e.data);
     if (m.type === 'hosts') { hosts = m.hosts || []; renderList(); return; }
     if (m.type === 'res') { const f = waiting.get(m.req); if (f) { waiting.delete(m.req); f(m); } return; }
@@ -523,14 +694,9 @@ function connect() {
       // pi replaced the open session (/new, /resume, /reload): follow it to the new one.
       const gone = open && !m.sessions.some(s => s.id === open);
       const cur = sessions.find(s => s.id === open);
-      if (gone && cur) follow = {machine: cur.machine, cwd: cur.cwd, until: Date.now() + 15000};
+      if (gone && cur) followFrom(cur);
       sessions = m.sessions; renderList(); checkFinished(sessions);
-      // A session started from the web: open it as soon as it connects.
-      if (awaitSpawn) {
-        const s = sessions.find(x => x.spawn === awaitSpawn.id);
-        if (s) { awaitSpawn = null; select(s.id); }
-        else if (Date.now() > awaitSpawn.until) { awaitSpawn = null; $('pickstatus').textContent = 'pi started in tmux but has not connected. Is the rc extension installed there?'; }
-      }
+      checkSpawned();
       if (follow && !sessions.some(s => s.id === open) && Date.now() < follow.until) {
         const next = sessions.find(s => s.machine === follow.machine && s.cwd === follow.cwd);
         if (next) { follow = null; select(next.id); }
@@ -539,9 +705,10 @@ function connect() {
     else if (m.id !== open) return;
     else if (m.type === 'snapshot') { messages = m.data.messages || []; partial = m.data.partial || null; commands = m.data.commands || []; busy = !!m.data.busy; monitors = m.data.monitors || []; renderMonitors(); renderLog(); controls(); }
     else if (m.type === 'event') onEvent(m.event);
+    else if (m.type === 'image') gotImage(m);
     else if (m.type === 'gone') {
       const was = sessions.find(s => s.id === m.id);
-      if (was) follow = {machine: was.machine, cwd: was.cwd, until: Date.now() + 15000};
+      if (was) followFrom(was);
       sessions = sessions.filter(s => s.id !== m.id); renderList();
     }
   };
@@ -567,7 +734,7 @@ $('login').onsubmit = ev => {
 };
 // ---- images: paste, pick or drop; shrunk in the browser before sending
 let pending = [];   // {data (base64), mimeType, url}
-const MAX_SIDE = 1568, BUDGET = 700_000; // base64 bytes per message, under the relay's limit
+const MAX_SIDE = 1568, BUDGET = 700_000; // base64 bytes per message: keeps sending quick on a phone (the relay allows 32 MiB)
 
 async function shrink(file, quality) {
   const bmp = await createImageBitmap(file);
@@ -620,13 +787,15 @@ function renderCmds() {
   const q = m[1].toLowerCase();
   const hits = commands.filter(c => c.name.toLowerCase().startsWith(q)).slice(0, 12);
   $('cmds').replaceChildren(...hits.map(c => {
-    const b = el('button', '/' + c.name); b.type = 'button';
+    const b = btn('/' + c.name, () => { $('text').value = '/' + c.name + ' '; renderCmds(); $('text').focus(); });
     if (c.description) b.append(el('small', c.description));
-    b.onclick = () => { $('text').value = '/' + c.name + ' '; renderCmds(); $('text').focus(); };
     return b;
   }));
 }
 $('text').addEventListener('input', renderCmds);
+// The prompt grows with its text (up to max-height), like a shell line.
+function grow() { const t = $('text'); t.style.height = ''; t.style.height = Math.min(t.scrollHeight + 2, 192) + 'px'; }
+$('text').addEventListener('input', grow);
 
 $('composer').onsubmit = async ev => {
   ev.preventDefault();
@@ -643,7 +812,7 @@ $('composer').onsubmit = async ev => {
     return;
   }
   send({type: 'prompt', id: open, text, images: pending.map(p => ({data: p.data, mimeType: p.mimeType}))});
-  $('text').value = ''; pending = []; renderThumbs(); renderCmds();
+  $('text').value = ''; pending = []; renderThumbs(); renderCmds(); grow();
 };
 $('text').onkeydown = ev => {
   // On phones Enter stays a newline; the Send button sends.
@@ -671,7 +840,7 @@ const rid = () => Math.random().toString(36).slice(2, 10);
 function openPicker(machine) {
   show('picker');
   pickHost = machine;
-  $('title').textContent = 'New pi session'; $('where').textContent = machine;
+  $('title').textContent = 'new pi session'; $('where').textContent = machine;
   $('pickstatus').textContent = '';
   hostReq(machine, 'recent', {}).then(r => {
     $('recenth').hidden = !r.dirs.length;
@@ -683,13 +852,13 @@ function folderRow(label, path, startable) {
   const row = el('div', null, 'row'), a = el('a', label);
   a.href = '#'; a.onclick = ev => { ev.preventDefault(); browse(path); };
   row.append(a);
-  if (startable) { const b = el('button', 'Start'); b.type = 'button'; b.onclick = () => startIn(path); row.append(b); }
+  if (startable) row.append(btn('start', () => startIn(path)));
   return row;
 }
 function browse(path) {
   hostReq(pickHost, 'dirs', {path}).then(r => {
     pickPath = r.path; $('path').value = r.path;
-    $('start').textContent = 'Start pi in ' + r.path;
+    $('start').textContent = 'start pi in ' + r.path;
     const rows = [];
     if (r.parent) rows.push(folderRow('‹ ' + r.parent, r.parent));
     for (const d of r.dirs) rows.push(folderRow(d + '/', (r.path === '/' ? '' : r.path) + '/' + d));
@@ -703,8 +872,7 @@ function startIn(path) {
   hostReq(pickHost, 'spawn', {path, spawn: id}).then(r => {
     $('pickstatus').textContent = 'Started (tmux ' + r.tmux + '). Waiting for it to connect…';
     awaitSpawn = {id, until: Date.now() + 20000};
-    const s = sessions.find(x => x.spawn === id);
-    if (s) { awaitSpawn = null; select(s.id); }
+    checkSpawned();
   }).catch(e => { $('pickstatus').textContent = e.message; });
 }
 $('go').onclick = () => browse($('path').value.trim() || '~');
@@ -733,7 +901,7 @@ function loadXterm() {
 const KEYS = [['Esc', '\x1b'], ['Tab', '\t'], ['Ctrl', null], ['^C', '\x03'], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['^D', '\x04'], ['|', '|'], ['~', '~'], ['/', '/']];
 let ctrl = false;
 $('keys').replaceChildren(...KEYS.map(([label, seq]) => {
-  const b = el('button', label); b.type = 'button';
+  const b = btn(label);
   b.onmousedown = ev => ev.preventDefault(); // keep the keyboard up
   b.onclick = () => {
     if (!term) return;
@@ -753,13 +921,15 @@ function termInput(d) {
 }
 async function openTerm(machine, opts) {
   show('term');
-  $('title').textContent = opts.title || 'Terminal'; $('where').textContent = machine + (opts.tmux ? ' · tmux ' + opts.tmux : '');
+  $('title').textContent = opts.title || 'terminal'; $('where').textContent = machine + (opts.tmux ? ' · tmux ' + opts.tmux : '');
   $('term').replaceChildren(el('div', 'Loading…', 'empty'));
   try { await loadXterm(); } catch (e) { $('term').replaceChildren(el('div', e.message, 'empty')); return; }
   if (view !== 'term') return;
   $('term').replaceChildren();
-  const x = new Terminal({cursorBlink: true, fontSize: touch() ? 12 : 14, scrollback: 5000,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', theme: {background: '#1d1f21'}});
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  const x = new Terminal({cursorBlink: true, fontSize: touch() ? 12 : 14, scrollback: 5000, lineHeight: 1.2,
+    fontFamily: v('--mono'), theme: {background: v('--bg'), foreground: v('--fg'), cursor: v('--fg'),
+      cursorAccent: v('--bg'), selectionBackground: v('--ring') + '66'}});
   const fit = new FitAddon.FitAddon();
   x.loadAddon(fit); x.open($('term')); fit.fit();
   const t = term = {machine, tid: rid(), x, fit, ro: null, ended: false};
@@ -786,6 +956,7 @@ function closeTerm() {
 }
 setInterval(() => { if (ws && ws.readyState === 1) ws.send('ping'); }, 30000);
 
+mdReady(); // the markdown scripts may have loaded before this script ran
 if (token) connect(); else $('login').hidden = false;
 </script>
 </body>

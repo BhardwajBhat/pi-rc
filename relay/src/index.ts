@@ -323,8 +323,12 @@ export class Hub extends DurableObject<Env> {
         return;
       }
       if (!me) return;
-      if (m.type === "snapshot") {
-        this.toViewers({ type: "snapshot", id: me.id, data: m.data }, (v) => v.vid === m.to);
+      if (m.type === "snapshot" || m.type === "image") {
+        // Answers for one browser: its history, or one image it asked for (sent on its own
+        // so snapshots stay small).
+        const v = this.viewer(String(m.to));
+        if (v) safeSend(v, JSON.stringify(m.type === "snapshot" ? { type: "snapshot", id: me.id, data: m.data }
+          : { type: "image", id: me.id, ref: m.ref, data: m.data, mimeType: m.mimeType, error: m.error }));
       } else if (m.type === "event") {
         const ev = m.event ?? {};
         if (ev.type === "busy" || ev.type === "name") {
@@ -371,6 +375,9 @@ export class Hub extends DurableObject<Env> {
       const a = this.agent(vme.open);
       if (a) safeSend(a, JSON.stringify({ type: "snapshot_request", to: vme.vid }));
       else safeSend(ws, JSON.stringify({ type: "gone", id: vme.open }));
+    } else if (m.type === "image") {
+      const a = this.agent(String(m.id ?? ""));
+      if (a) safeSend(a, JSON.stringify({ type: "image_request", to: vme.vid, ref: String(m.ref ?? "").slice(0, 64) }));
     } else if (m.type === "prompt" || m.type === "abort") {
       const a = this.agent(String(m.id ?? ""));
       if (!a) return safeSend(ws, JSON.stringify({ type: "gone", id: m.id }));

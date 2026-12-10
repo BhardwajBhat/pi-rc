@@ -61,6 +61,9 @@ Terminals work on Linux and macOS (not Windows yet). On Linux, run
   `/compact`, `/session`, `/new`, `/resume`, `/reload` are handled by the extension. Type `/`
   for suggestions. Commands that need pi's terminal UI (`/settings`,
   `/tree`, `/login`…) say so instead of going to the model.
+- Images in the session (yours, or ones a tool read) show as thumbnails; each is
+  fetched from pi only when shown, so opening a session stays fast. Code blocks and
+  tool output have a copy button.
 - `/rc` shows status and the link · `/rc off` / `/rc on` for the current session.
 - A session is listed while its pi is running and online.
 - On a laptop or desktop, **Notify when done** (under Machines) turns on a system

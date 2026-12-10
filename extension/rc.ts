@@ -10,6 +10,7 @@
 // so the web page can start pi in any folder on this machine and open terminals.
 import { getAgentDir, SessionManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
@@ -40,20 +41,36 @@ function saveConfig(c: Config) {
   writeFileSync(CONFIG_FILE, JSON.stringify(c, null, 2) + "\n", { mode: 0o600 });
 }
 
-const tilde = (path: string) => (path.startsWith(homedir()) ? "~" + path.slice(homedir().length) : path);
+const tilde = (p: string) => (p === homedir() || p.startsWith(homedir() + "/") ? "~" + p.slice(homedir().length) : p);
 const base = (url: string) => url.replace(/\/+$/, "");
 const wsUrl = (c: Config) =>
   base(c.url).replace(/^http/, "ws") + "/agent?token=" + encodeURIComponent(c.token);
 const webLink = (c: Config) => base(c.url) + "/#token=" + encodeURIComponent(c.token);
 
-// Images are large and the web view does not show them; send a placeholder.
+// Images are large, so messages carry a reference instead and the page asks for
+// each image on its own when it shows it (see "image_request").
+const IMAGE_TYPES = /^image\/(png|jpeg|gif|webp)$/; // never svg: it could run script on the page
+const images = new Map<string, { data: string; mimeType: string }>();
+const refs = new WeakMap<object, string>(); // image block -> ref, so each is hashed once
+function imageRef(b: { data: string; mimeType: string }): string {
+  let ref = refs.get(b);
+  if (!ref) {
+    ref = createHash("sha1").update(b.data).digest("hex").slice(0, 20);
+    refs.set(b, ref);
+    images.set(ref, { data: b.data, mimeType: b.mimeType });
+  }
+  return ref;
+}
 function slim<T>(message: T): T {
   const m: any = message;
   if (!m || !Array.isArray(m.content)) return message;
   return {
     ...m,
     content: m.content.map((b: any) =>
-      b?.type === "image" ? { type: "text", text: "[image]" } : b,
+      b?.type !== "image" ? b
+        : typeof b.data === "string" && IMAGE_TYPES.test(b.mimeType)
+          ? { type: "imageRef", ref: imageRef(b), mimeType: b.mimeType, bytes: Math.floor(b.data.length * 0.75) }
+          : { type: "text", text: "[image]" },
     ),
   };
 }
@@ -437,7 +454,7 @@ export default function (pi: ExtensionAPI) {
         parent: process.env.PI_RC_PARENT ?? "",
         busy,
         // What this version of the extension can do, so the page can adapt.
-        caps: ["images", "messages", "monitors"],
+        caps: ["images", "messages", "monitors", "image_refs"],
         tmux: tmuxSession(),
         own: !!process.env.PI_RC_TMUX, // started from the web, in its own tmux session
         spawn: process.env.PI_RC_SPAWN ?? "",
@@ -467,6 +484,9 @@ export default function (pi: ExtensionAPI) {
         const content = label + "\n\n" + text;
         if (ctx && !ctx.isIdle()) pi.sendUserMessage(content, { deliverAs: "steer" });
         else pi.sendUserMessage(content);
+      } else if (m.type === "image_request") {
+        const img = images.get(String(m.ref));
+        send({ type: "image", to: m.to, ref: m.ref, ...(img ?? { error: "not available" }) });
       } else if (m.type === "snapshot_request") {
         send({ type: "snapshot", to: m.to, data: { messages: history(), partial, busy, commands: commandList(), monitors: monitors.list() } });
       } else if (m.type === "prompt") {
@@ -514,6 +534,7 @@ export default function (pi: ExtensionAPI) {
     ctx = c;
     busy = false;
     partial = null;
+    images.clear(); // refs are filled again as the new session's history is sent
     slug = firstMessageSlug(); // "" for a new session; set by its first prompt
     if (!loadConfig()) {
       status("rc: run /rc setup");
