@@ -1,61 +1,156 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-gb">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Title</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap">
 <style>
-  /* Same look as the pi rc web page: plain, system font, thin lines, auto light/dark. */
-  :root { color-scheme: light dark; --line: #8886; --dim: #888; --code: #8881; }
+  /* Look: gingerbill.org. Old-style serif (Crimson Pro, close to his ET Book but hinted for screens) on off-white paper, one orange accent, ruled tables,
+     small-caps labels, italic captions. Light/dark follows the system. */
+
+  :root {
+    color-scheme: light;
+    --bg: #fffff8; --fg: #111; --dim: #666; --line: #ccc; --faint: #ddd;
+    --rule: #888; --code: #f7f7f7; --codefg: #333; --accent: #fd8000;
+    --serif: "Crimson Pro", Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    --mono: Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --bg: #151515; --fg: #ddd; --dim: #999; --line: #888; --faint: #3a3a3a;
+      --rule: #bbb; --code: #333; --codefg: #f7f7f7; }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; }
-  main { max-width: 48rem; margin: 0 auto; padding: .8rem .8rem 2.5rem; }
-  header { border-bottom: 1px solid var(--line); padding-bottom: .5rem; margin-bottom: .8rem; }
-  h1 { font-size: 1rem; margin: 0; }
-  header small, .dim { color: var(--dim); }
-  h2 { font-size: .8rem; font-weight: 600; color: var(--dim); text-transform: lowercase; margin: 1.4rem 0 .3rem; }
-  p { margin: .4rem 0; }
-  a { color: inherit; }
-  .stats { display: flex; flex-wrap: wrap; gap: .4rem 1.6rem; margin: .6rem 0; }
-  .stats b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
-  .stats span { color: var(--dim); font-size: .8rem; }
-  .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
-  th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--dim); font-weight: 600; font-size: .8rem; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  code, pre { font-size: .85em; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--code); padding: .5rem; overflow: auto; }
-  details { margin: .3rem 0; font-size: .9rem; }
-  summary { cursor: pointer; color: var(--dim); }
-  svg { max-width: 100%; height: auto; }
-  svg text { fill: var(--dim); font-size: 11px; font-family: system-ui, sans-serif; }
-  svg .axis { stroke: var(--line); }
-  svg .series { stroke: currentColor; fill: none; stroke-width: 1.5; }
+  ::selection { background: var(--accent); color: #000; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--fg); background: var(--bg); font: 19px/1.5 var(--serif);
+    text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; font-kerning: normal; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; hyphens: auto; counter-reset: sn; }
+
+  /* title block */
+  header { margin-bottom: 1.2rem; }
+  h1 { font-size: 2.4rem; font-weight: 400; line-height: 1.15; margin: 0 0 .2rem; }
+  header .sub { font-style: italic; font-size: 1.35rem; margin: 0 0 .6rem; }
+  header .meta { color: var(--dim); font-size: .95rem; }
+
+  /* text */
+  h2 { font-size: 1.6rem; font-weight: 400; font-style: italic; margin: 2rem 0 .4rem; line-height: 1.2; }
+  h3 { font-size: 1.2rem; font-weight: 400; margin: 1.4rem 0 .3rem; }
+  p { margin: 0 0 1em; text-align: justify; }
+  ul, ol { margin: 0 0 1em; padding-left: 1.5em; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .tldr strong { font-weight: 600; }
+  .label { font-variant: small-caps; letter-spacing: .08em; opacity: .7; margin: 0 0 .3em; text-align: left; }
+  .dim { color: var(--dim); }
+  .accent { color: var(--accent); }
+
+  /* code */
+  code, pre { font-family: var(--mono); color: var(--codefg); background: var(--code); }
+  p code, li code, td code { font-size: .857em; border: 1px solid var(--line); border-radius: 2px; padding: 1px 3px; }
+  pre { font-size: .85rem; line-height: 1.3; border: 1px solid var(--line); border-radius: 2px; padding: .5em 1em;
+    margin: 1em 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (prefers-color-scheme: dark) { p code, li code, td code, pre { border-color: #000; } }
+
+  /* big numbers, set like a ruled table row */
+  .stats { display: flex; flex-wrap: wrap; gap: .6rem 2.2rem; margin: 1.2rem 0 1.4rem;
+    padding: .6rem 0; border-top: 1.5px solid var(--rule); border-bottom: 1.5px solid var(--rule); }
+  hr:has(+ .stats) { display: none; } /* the stats' own top rule replaces it */
+  .stats b { display: block; font-size: 1.9rem; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stats span { font-style: italic; color: var(--dim); font-size: .95rem; }
+
+  /* tables: a rule above, below and under the headings, faint rules between columns */
+  .scroll { overflow-x: auto; margin: 1.5em 0; }
+  table { border-collapse: collapse; border-top: 1.5px solid var(--rule); border-bottom: 1.5px solid var(--rule);
+    font-variant-numeric: tabular-nums; font-size: .95rem; }
+  th, td { padding: .25em .85em; text-align: left; vertical-align: top; hyphens: manual; }
+  th { font-weight: 400; font-style: italic; border-bottom: 1px solid var(--rule); }
+  td + td, th + th { border-left: 1px solid var(--faint); }
+  th:first-child, td:first-child { padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  .num { text-align: right; }
+
+  /* figures */
+  figure { margin: 1.5em 0; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: .5em; font-size: .85em; font-style: italic; }
+  svg text { fill: currentColor; font-family: var(--serif); font-size: 13px; }
+  svg .axis { stroke: currentColor; stroke-width: .6; opacity: .5; }
+  svg .series { stroke: currentColor; fill: none; stroke-width: 1.2; }
+  svg .hi { stroke: var(--accent); fill: none; stroke-width: 1.5; }
+
+  /* small print a reader can skip */
+  aside.detail { margin: 1.5em 0 1.5em 2.5em; font-size: .88em; }
+  aside.detail > :last-child { margin-bottom: 0; }
+  details { margin: 1em 0; }
+  summary { cursor: pointer; font-variant: small-caps; letter-spacing: .08em; opacity: .7; }
+
+  /* sidenotes: in the right margin beside their line on wide screens; on narrow
+     screens tapping the number opens the note under the line */
+  .sn { counter-increment: sn; color: var(--accent); cursor: pointer; }
+  .sn::after { content: counter(sn); font-size: .7em; vertical-align: super; line-height: 0; }
+  .sn-toggle { display: none; }
+  .sidenote { display: none; font-size: 16px; line-height: 1.35; text-align: left; hyphens: manual;
+    margin: .4rem 0 .6rem 1rem; font-style: normal; }
+  .sidenote::before { content: counter(sn) " "; color: var(--accent); font-size: .75em; vertical-align: super; line-height: 0; }
+  .sidenote code { font-size: .78em; padding: 0 2px; }
+  .sn-toggle:checked + .sidenote { display: block; }
+  @media (min-width: 1100px) {
+    main { max-width: 62rem; padding-right: 22rem; }
+    main > header { margin-right: -22rem; }
+    .sidenote { display: block; float: right; clear: right; width: 18rem; margin: .2rem -21rem .8rem 0; position: relative; }
+    .sn { cursor: default; }
+  }
+  /* very wide: text centred with a margin on each side; .sidenote.left goes in the left one
+     (below this width a left note falls back to the right margin) */
+  @media (min-width: 1400px) {
+    main { max-width: 84rem; padding-left: 22rem; }
+    main > header { margin-right: 0; }
+    .sidenote.left { float: left; clear: left; margin: .2rem 0 .8rem -21rem; text-align: right; }
+  }
+
+  @media (max-width: 700px) {
+    body { font-size: 18px; }
+    h1 { font-size: 2rem; }
+    p { text-align: left; }
+    aside.detail { margin-left: 1.2em; }
+    table { font-size: .85rem; }
+    th, td { padding-left: .4em; padding-right: .4em; }
+  }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Title</h1>
-    <small>one line: what this shows and the main takeaway</small>
+    <p class="sub">One line: what this shows</p>
+    <div class="meta">2026-01-01 · project-name</div>
   </header>
+
+  <p class="tldr"><strong>TL;DR:</strong> the main takeaway in a sentence or two.</p>
+  <hr>
 
   <div class="stats">
     <div><b>42</b><span>metric</span></div>
-    <div><b>1.8×</b><span>metric</span></div>
+    <div><b class="accent">1.8×</b><span>the one that matters</span></div>
   </div>
 
-  <h2>details</h2>
+  <h2>Details</h2>
+  <p>Plain prose. Use <code>code</code> for names and <a href="#">links</a> sparingly.<label class="sn" for="sn-1"></label><input type="checkbox" id="sn-1" class="sn-toggle"><span class="sidenote">A source or aside, set beside the line it belongs to. <a href="#">Links</a> work here too.</span> Prose continues after the note.</p>
   <div class="scroll">
     <table>
-      <thead><tr><th>name</th><th class="num">value</th></tr></thead>
+      <thead><tr><th>Name</th><th class="num">Value</th></tr></thead>
       <tbody><tr><td>row</td><td class="num">1</td></tr></tbody>
     </table>
   </div>
 
-  <h2>notes</h2>
-  <p>Plain text. Longer material can go in <code>&lt;details&gt;</code> blocks.</p>
+  <aside class="detail">
+    <p class="label">Small print</p>
+    <p>Extra detail a reader can skip.</p>
+  </aside>
 </main>
 <!-- Small data: <script type="application/json" id="data">{...}</script>, read with
      JSON.parse(document.getElementById('data').textContent) -->

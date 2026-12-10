@@ -63,16 +63,41 @@ The user can do the same by hand with `/rc pages` and `/rc unpublish <id>`.
 
 ## Building a good page
 
-Start from `assets/template.html` (relative to this skill) and keep its look: it
-matches the pi rc web page the user reads pi in. Plain and quiet: system font, black
-on white (white on black in dark mode, automatically), thin grey lines, small dim
-lowercase section labels, no cards, shadows, gradients, rounded boxes or accent
-colors. Use `currentColor` and the template's `--dim` / `--line` / `--code` variables;
-if a chart needs several series, tell them apart with dashes or dim grey before
-reaching for color, and keep any color muted.
+Start from `assets/template.html` (relative to this skill) and keep its look, which
+is taken from gingerbill.org: a book-like essay page. An old-style serif (Crimson Pro,
+close to his ET Book but hinted for screens) on off-white paper (near-black in dark mode, automatically), a narrow text column, large
+regular-weight title with an italic subtitle, italic section headings, justified
+prose, small-caps labels, italic captions. Tables are ruled like a printed book: a
+heavy rule above and below, one under the italic headings, faint rules between
+columns, nothing down the sides. One accent, orange (`--accent`), used for links,
+note numbers and the single thing that matters most in a chart or stat row, never
+for fills or backgrounds. No cards, shadows, gradients or rounded boxes.
+
+Use `currentColor` and the template's variables (`--dim`, `--line`, `--rule`,
+`--faint`, `--code`, `--accent`). In charts draw everything in `currentColor` with
+thin strokes and lowered opacity, tell series apart with dashes, and mark the one
+highlighted series or value with `--accent` (class `hi`). Use `.tldr` + `<hr>`
+after the header and `aside.detail` for skippable small print. Put sources and
+asides in sidenotes, which sit in the right margin beside their line on wide screens
+and open on tap on phones. Numbering is automatic; give each a unique id:
+
+```html
+…as the 1901 conference set it.<label class="sn" for="sn-2"></label><input type="checkbox"
+id="sn-2" class="sn-toggle"><span class="sidenote">Source, with an <a href="…">optional link</a>.</span> More text…
+```
+
+Notes go in the right margin by default. On very wide screens (≥1400px) the text is
+centred with a margin on each side, and `class="sidenote left"` puts a note in the left
+one; use it to alternate when several notes fall close together, so they stay beside
+their lines instead of stacking down the right. Below 1400px left notes fall back to
+the right margin, and on phones all notes open on tap.
+
+Sidenotes only work inside a `<p>` (or `<li>`) that is a direct part of `<main>`; keep
+them short (a few lines) so they don't pile up.
 
 - **Phone first.** The user will usually open it on a phone: one column, no fixed
   widths, tap targets ≥ 40px, wide tables wrapped in a horizontal scroller.
+  The template already left-aligns prose and shrinks tables on narrow screens.
 - **Content first.** Title, a one-paragraph summary of the takeaway, then detail.
   Real data from the project, not placeholders. Label units and axes.
 - **Charts.** For a few series, inline SVG written directly is simplest and needs no
